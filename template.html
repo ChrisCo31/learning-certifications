@@ -37,10 +37,16 @@ button[disabled]{opacity:.45;cursor:default}
 .intro{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:start}
 .intro h2{font-size:clamp(32px,4.4vw,48px);text-wrap:balance}
 .intro p{color:var(--mut);max-width:60ch}
-.secs{display:grid;gap:8px;margin:0;padding:0;border:0}
-.sec{display:flex;align-items:center;gap:12px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:pointer}
-.sec input{width:20px;height:20px;accent-color:var(--co);flex:none}
-.sec b{font-weight:600}.sec span{margin-left:auto;color:var(--mut);white-space:nowrap;font-size:14px}
+.quizzes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:28px}
+.qz{border:1.5px solid var(--line);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.qz h3{font-size:28px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.qz h3 span{font:500 15px Inter,sans-serif;color:var(--mut);white-space:nowrap}
+.mix{display:flex;height:14px;border-radius:7px;overflow:hidden;gap:2px}
+.mix i{display:block;height:100%}
+.keys{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mut)}
+.keys span{white-space:nowrap}.keys i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+.qz .last{font-size:14px;color:var(--mut);min-height:1.5em}.qz .last b{color:var(--ink)}
+.qz button{margin-top:auto}
 .opts{display:flex;flex-wrap:wrap;gap:10px 22px;margin:18px 0}
 .opts label{display:flex;gap:8px;align-items:center;cursor:pointer}
 .opts input[type=checkbox]{width:20px;height:20px;accent-color:var(--co)}
@@ -120,13 +126,14 @@ dialog h3{font-size:22px;margin-bottom:8px}
 dialog .bar{justify-content:flex-end}
 .note{font-size:13px;color:var(--mut);margin-top:14px}
 @media(max-width:900px){.exam{grid-template-columns:minmax(0,1fr)}aside{position:static}.grid{grid-template-columns:repeat(10,minmax(0,1fr))}.res-grid,.intro{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:680px){.quizzes{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.stem{font-size:17px}.grid{grid-template-columns:repeat(8,minmax(0,1fr))}.bar button{flex:1 1 40%}.bar .sp{display:none}.strip h1{font-size:17px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <header class="strip">
-  <h1>CCAO-F · Examen blanc</h1>
+  <h1 id="stName">CCAO-F · Examen blanc</h1>
   <span id="stQ" class="hidden"></span>
   <span id="stT" class="t hidden" aria-live="off">00:00</span>
   <button id="stEnd" class="hidden" type="button">Terminer</button>
@@ -137,23 +144,20 @@ dialog .bar{justify-content:flex-end}
   <div class="intro">
     <div>
       <h2>Claude Certified Associate – Foundations, en conditions d'examen</h2>
-      <p>Questions en anglais comme à l'examen, corrigés en français. Répondez, naviguez librement, marquez les questions à revoir, puis terminez pour obtenir votre score par domaine. Le bouton « Afficher la réponse » révèle la bonne réponse et sa justification à tout moment.</p>
+      <p>Deux quiz de 37 questions. Chacun couvre tous les thèmes de l'examen, mélangés comme le jour J : jamais deux questions du même domaine à la suite. Questions en anglais, corrigés en français.</p>
+    </div>
+    <div>
       <div class="opts">
         <label><input type="checkbox" id="oTimer" checked> Chronomètre</label>
-        <label>Minutes <input type="number" id="oMin" min="1" max="300" value="90"></label>
-        <label><input type="checkbox" id="oShuf"> Mélanger les questions</label>
+        <label>Minutes <input type="number" id="oMin" min="1" max="300" value="52"></label>
+        <label><input type="checkbox" id="oShuf"> Nouvel ordre aléatoire</label>
         <label><input type="checkbox" id="oLock"> Mode strict (réponse visible seulement à la fin)</label>
-      </div>
-      <div class="sum">
-        <div><strong id="nQ">0</strong>questions</div>
-        <div><strong id="nM">0</strong>minutes</div>
-        <button id="go" class="pri" type="button">Commencer l'examen</button>
       </div>
       <p class="note" id="resume"></p>
     </div>
-    <fieldset class="secs" id="secs"><legend class="hidden">Domaines</legend></fieldset>
   </div>
-  <p class="note">Questions originales d'entraînement, issues du document « Practice Question Set — Domains 1 to 7 » ; elles ne proviennent pas de la banque officielle.</p>
+  <div class="quizzes" id="quizzes"></div>
+  <p class="note">Questions originales d'entraînement, issues du document « Practice Question Set — Domains 1 to 7 » ; elles ne proviennent pas de la banque officielle. Le bouton « Afficher la réponse » révèle la bonne réponse et sa justification à tout moment, sauf en mode strict.</p>
 </section>
 
 <section id="vExam" class="exam hidden">
@@ -188,7 +192,7 @@ dialog .bar{justify-content:flex-end}
   </div>
   <div class="res-grid">
     <div><h3>Score par domaine</h3><p class="note">Poids officiel du domaine entre parenthèses.</p><div id="rDom"></div>
-      <div class="bar"><button id="bRetry" type="button">Refaire les questions fausses</button><button id="bNew" class="pri" type="button">Nouvel examen</button></div></div>
+      <div class="bar"><button id="bRetry" type="button">Refaire les questions fausses</button><button id="bNew" class="pri" type="button">Retour aux quiz</button></div></div>
     <div><h3>Revue des questions</h3>
       <div class="filt" id="rFilt"></div>
       <div id="rList"></div></div>
@@ -215,35 +219,41 @@ const store = {
 const secCount = id => DATA.questions.filter(q => q.section === id).length;
 
 /* ---------- start view ---------- */
-$("secs").insertAdjacentHTML("beforeend", DATA.sections.map(s =>
-  `<label class="sec"><input type="checkbox" value="${esc(s.id)}" ${s.weight ? "checked" : ""}><b>${esc(s.label)} · ${esc(s.name)}</b><span>${secCount(s.id)} q.${s.weight ? " · " + s.weight + " %" : ""}</span></label>`).join(""));
-const picked = () => [...document.querySelectorAll("#secs input:checked")].map(i => i.value);
-function updSum(){
-  const n = DATA.questions.filter(q => picked().includes(q.section)).length;
-  $("nQ").textContent = n;
-  if (!$("oMin").dataset.touched) $("oMin").value = Math.max(1, Math.round(n * 1.4));
-  $("nM").textContent = $("oTimer").checked ? $("oMin").value : "∞";
-  $("go").disabled = !n;
+const COL = {D1:"#1240e0",D2:"#e6261f",D3:"#00a05a",D4:"#ffb400",D5:"#7a3ff0",D6:"#0aa3c2",D7:"#e0610f",Bonus1:"#8a93a6",Bonus2:"#4d5566"};
+const LKEY = "ccaof-last-v1";
+const lastScores = () => { try { return JSON.parse(localStorage.getItem(LKEY)) || {}; } catch(e){ return {}; } };
+function renderQuizzes(){
+  const last = lastScores();
+  $("quizzes").innerHTML = DATA.quizzes.map(z => {
+    const cnt = {}; z.ids.forEach(id => { const s = QS[id].section; cnt[s] = (cnt[s]||0) + 1; });
+    const secs = DATA.sections.filter(s => cnt[s.id]);
+    const l = last[z.id];
+    return `<article class="qz"><h3>${esc(z.name)}<span>${z.ids.length} questions · ${secs.length} thèmes</span></h3>
+      <div class="mix" role="img" aria-label="Répartition par domaine">${secs.map(s => `<i style="flex:${cnt[s.id]};background:${COL[s.id]}" title="${esc(s.label)} : ${cnt[s.id]}"></i>`).join("")}</div>
+      <div class="keys">${secs.map(s => `<span><i style="background:${COL[s.id]}"></i>${esc(s.label.replace("Domain ","D").replace("Bonus ","Bonus "))} · ${cnt[s.id]}</span>`).join("")}</div>
+      <div class="last">${l ? `Dernier score : <b>${l.pct} %</b> (${l.ok}/${l.n}) le ${esc(l.date)}` : "Pas encore tenté"}</div>
+      <button class="pri" type="button" data-z="${esc(z.id)}">Commencer le ${esc(z.name)}</button></article>`;
+  }).join("");
 }
-$("secs").addEventListener("change", updSum);
-$("oTimer").addEventListener("change", updSum);
-$("oMin").addEventListener("input", () => { $("oMin").dataset.touched = 1; updSum(); });
+function updSum(){ renderQuizzes(); }
+$("quizzes").addEventListener("click", e => { const b = e.target.closest("button[data-z]"); if (b) start(null, b.dataset.z); });
 
-function start(ids){
-  let order = ids || DATA.questions.filter(q => picked().includes(q.section)).map(q => q.id);
+function start(ids, quiz){
+  const z = DATA.quizzes.find(x => x.id === quiz);
+  let order = ids || z.ids.slice();
   if ($("oShuf").checked) order = order.map(v => [Math.random(), v]).sort((a,b) => a[0]-b[0]).map(v => v[1]);
-  const mins = Math.max(1, +$("oMin").value || 60);
-  S = { order, i: 0, sel: {}, flag: {}, shown: {}, timer: $("oTimer").checked, limit: mins*60,
-        left: $("oTimer").checked ? mins*60 : 0, used: 0, strict: $("oLock").checked, done: false };
+  const mins = ids ? Math.max(1, Math.round(order.length * 1.4)) : Math.max(1, +$("oMin").value || 52);
+  S = { quiz: ids ? null : quiz, name: ids ? "Révision des questions fausses" : z.name, order, i: 0, sel: {}, flag: {}, shown: {},
+        timer: $("oTimer").checked, limit: mins*60, left: $("oTimer").checked ? mins*60 : 0, used: 0, strict: $("oLock").checked, done: false };
   showExam();
 }
-$("go").addEventListener("click", () => start());
 
 /* ---------- exam view ---------- */
 function view(v){
   ["vStart","vExam","vRes"].forEach(x => $(x).classList.toggle("hidden", x !== v));
   const ex = v === "vExam";
   ["stQ","stEnd"].forEach(x => $(x).classList.toggle("hidden", !ex));
+  $("stName").textContent = S && v !== "vStart" ? `CCAO-F · ${S.name}` : "CCAO-F · Examen blanc";
   $("stT").classList.toggle("hidden", !ex);
   window.scrollTo(0, 0);
 }
@@ -355,7 +365,10 @@ function results(){
   const n = S.order.length, ok = S.order.filter(isRight).length, pct = Math.round(ok / n * 100);
   $("rPct").textContent = pct + " %";
   $("rPct").className = "big " + (pct >= 70 ? "ok" : "ko");
-  $("rTitle").textContent = `${ok} bonnes réponses sur ${n}`;
+  $("rTitle").textContent = `${S.name} : ${ok} bonnes réponses sur ${n}`;
+  if (S.quiz && !S.saved){ const L = lastScores(), d = new Date();
+    L[S.quiz] = { pct, ok, n, date: d.toLocaleDateString("fr-FR") }; S.saved = true;
+    try { localStorage.setItem(LKEY, JSON.stringify(L)); } catch(e){} store.set(); }
   const un = S.order.filter(id => !(S.sel[id]||[]).length).length, rv = S.order.filter(id => S.shown[id]).length;
   $("rSub").textContent = `Temps utilisé ${fmt(S.used)} · ${un} sans réponse · ${rv} réponse(s) affichée(s) pendant l'examen. Repère indicatif : 70 % (le document ne donne pas de seuil officiel).`;
   const by = {};
@@ -382,14 +395,14 @@ function reviewList(){
   }).join("") : `<p class="note">Aucune question dans ce filtre.</p>`;
 }
 $("rFilt").addEventListener("click", e => { const b = e.target.closest("button"); if (b){ filter = b.dataset.f; reviewList(); } });
-$("bRetry").addEventListener("click", () => start(S.order.filter(id => !isRight(id))));
+$("bRetry").addEventListener("click", () => start(S.order.filter(id => !isRight(id)), null));
 $("bNew").addEventListener("click", () => { S = null; try { localStorage.removeItem(KEY); } catch(e){} view("vStart"); updSum(); $("resume").textContent = ""; });
 
 /* ---------- boot ---------- */
 function boot(saved){
   updSum();
   const prev = (saved && saved.order) ? saved : store.get();
-  if (prev && prev.order && prev.order.every(id => QS[id])){
+  if (prev && prev.order && prev.name && prev.order.every(id => QS[id])){
     S = prev;
     if (S.done) results();
     else { $("resume").textContent = "Examen en cours restauré."; showExam(); }
