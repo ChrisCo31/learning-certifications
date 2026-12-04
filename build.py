@@ -41,6 +41,7 @@ for qz in data["quizzes"]:
     print(qz["name"], len(qz["ids"]), qz["ids"][:10])
 
 blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
-html = (here / "template.html").read_text(encoding="utf-8").replace("/*__DATA__*/null", blob)
-(here / "index.html").write_text(html, encoding="utf-8")
-print("index.html", len(html), "bytes")
+for tpl, out in [("template.html", "index.html"), ("template_noir.html", "index_noir.html")]:
+    html = (here / tpl).read_text(encoding="utf-8").replace("/*__DATA__*/null", blob)
+    (here / out).write_text(html, encoding="utf-8")
+    print(out, len(html), "bytes")
